@@ -1,0 +1,23 @@
+
+
+ProcessId   : 7944
+CommandLine : "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" 
+              "@playwright/mcp@latest"
+
+ProcessId   : 23732
+CommandLine : "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" 
+              "playwright" "run-test-mcp-server"
+
+ProcessId   : 17200
+CommandLine : "node"   "d:\Automation\Playwright_AI\node_modules\.bin\\..\@playwright\test\cli.js" run-test-mcp-server
+
+ProcessId   : 25388
+CommandLine : "node"   "C:\Users\shafi\AppData\Local\npm-cache\_npx\9833c18b2d85bc59\node_modules\.bin\\..\@playwright\
+              mcp\cli.js" 
+
+ProcessId   : 11952
+CommandLine : "C:\Program Files\nodejs\node.exe" 
+              d:\Automation\Playwright_AI\node_modules\playwright\lib\worker\workerProcessEntry.js
+
+
+
