@@ -16,7 +16,7 @@ jobs:
     env:
       CI: true
       BASE_URL: https://www.saucedemo.com/
-      PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
+      PLAYWRIGHT_HTML_OUTPUT_DIR: reports/html-report
       PLAYWRIGHT_HTML_OPEN: never
       PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
 
@@ -32,7 +32,7 @@ jobs:
           node-version: lts/*
           cache: npm
 
-      # Step 3: Install project dependencies
+      # Step 3: Install dependencies
       - name: Install Dependencies
         run: npm ci
 
@@ -40,7 +40,7 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps
 
-      # Step 5: Execute all Playwright tests
+      # Step 5: Execute Playwright tests
       - name: Run Playwright Tests
         id: playwright
         continue-on-error: true
@@ -48,56 +48,126 @@ jobs:
           mkdir -p test-results
           npx playwright test --reporter=list,html,json
 
-      # Step 6: Generate execution summary
-      - name: Generate Test Execution Summary
+      # Step 6: Generate graphical dashboard and quality gate
+      - name: Generate Graphical Test Report - 95% Quality Gate
+        id: quality_gate
         if: always()
         run: |
           node <<'NODE'
           const fs = require('fs');
 
           const reportPath = 'test-results/results.json';
+          const summaryPath = process.env.GITHUB_STEP_SUMMARY;
 
           if (!fs.existsSync(reportPath)) {
             fs.appendFileSync(
-              process.env.GITHUB_STEP_SUMMARY,
-              '## Playwright Test Execution Summary\n\nTest result JSON was not generated. Check the execution logs.\n'
+              summaryPath,
+              '# ❌ PLAYWRIGHT EXECUTION FAILED\n\nTest result JSON was not generated. Check execution logs.\n'
             );
-            process.exit(0);
+            process.exit(1);
           }
 
-          const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+          const report = JSON.parse(
+            fs.readFileSync(reportPath, 'utf8')
+          );
+
           const stats = report.stats || {};
 
           const passed = stats.expected || 0;
           const failed = stats.unexpected || 0;
           const skipped = stats.skipped || 0;
           const flaky = stats.flaky || 0;
+
           const total = passed + failed + skipped + flaky;
+          const executed = passed + failed + flaky;
+
+          // Flaky tests are not counted as fully passed.
+          const passRate = executed > 0
+            ? (passed / executed) * 100
+            : 0;
+
+          const threshold = 95;
+          const gatePassed = passRate >= threshold;
+
+          // Graphical progress bar
+          const barLength = 30;
+          const filled = Math.round(
+            (Math.min(passRate, 100) / 100) * barLength
+          );
+
+          const progressBar =
+            '🟩'.repeat(filled) +
+            '⬜'.repeat(barLength - filled);
+
+          const status = gatePassed
+            ? '✅ PASSED'
+            : '❌ FAILED';
 
           const summary = `
-          ## Playwright Test Execution Summary
+          # 🎭 Playwright Test Execution Dashboard
 
-          | Result | Count |
-          |---|---:|
-          | Total tests | ${total} |
-          | Passed | ${passed} |
-          | Failed | ${failed} |
-          | Skipped | ${skipped} |
-          | Flaky | ${flaky} |
+          ## ${status}
 
           **Application:** SauceDemo
 
           **Base URL:** ${process.env.BASE_URL}
 
           **Execution:** GitHub Actions
+
+          ---
+
+          ## 📊 Test Execution Results
+
+          | Result | Count | Status |
+          |---|---:|---|
+          | Total tests | ${total} | 📋 |
+          | Passed | ${passed} | ${passed > 0 ? '✅' : '➖'} |
+          | Failed | ${failed} | ${failed > 0 ? '❌' : '✅'} |
+          | Flaky | ${flaky} | ${flaky > 0 ? '⚠️' : '✅'} |
+          | Skipped | ${skipped} | ⏭️ |
+
+          ---
+
+          ## 📈 Overall Pass Rate
+
+          # ${passRate.toFixed(2)}%
+
+          ${progressBar}
+
+          | Quality Gate | Value |
+          |---|---:|
+          | Required pass rate | ${threshold}% |
+          | Actual pass rate | ${passRate.toFixed(2)}% |
+          | Executed tests | ${executed} |
+          | Quality Gate | ${status} |
+
+          ${gatePassed
+            ? '🎉 **Quality gate passed!** The test pass rate meets the required 95% threshold.'
+            : '🚨 **Quality gate failed!** The test pass rate is below the required 95% threshold.'}
+
+          ---
+
+          *Skipped tests are excluded from the pass-rate calculation. Flaky tests count as not passed.*
           `;
 
-          fs.appendFileSync(
-            process.env.GITHUB_STEP_SUMMARY,
-            summary
-          );
+          fs.appendFileSync(summaryPath, summary);
 
-          console.log(summary);
+          console.log('--------------------------------');
+          console.log('PLAYWRIGHT QUALITY GATE');
+          console.log('--------------------------------');
+          console.log(`Total Tests: ${total}`);
+          console.log(`Passed: ${passed}`);
+          console.log(`Failed: ${failed}`);
+          console.log(`Flaky: ${flaky}`);
+          console.log(`Skipped: ${skipped}`);
+          console.log(`Pass Rate: ${passRate.toFixed(2)}%`);
+          console.log(`Required: ${threshold}%`);
+          console.log(`Result: ${status}`);
+          console.log('--------------------------------');
+
+          if (!gatePassed) {
+            process.exit(1);
+          }
           NODE
 
       # Step 7: Upload HTML report and failure evidence
@@ -107,14 +177,16 @@ jobs:
         with:
           name: playwright-execution-report
           path: |
-            playwright-report/
+            reports/html-report/
             test-results/
           retention-days: 30
           if-no-files-found: ignore
 
-      # Step 8: Mark workflow as failed if tests failed
-      - name: Check Test Execution Status
-        if: always() && steps.playwright.outcome == 'failure'
+      # Step 8: Final workflow status
+      - name: Check Quality Gate Status
+        if: always() && steps.quality_gate.outcome == 'failure'
         run: |
-          echo "Playwright tests failed. Download the report for details."
+          echo "❌ Playwright Quality Gate FAILED."
+          echo "Required pass rate: 95%"
+          echo "Check the graphical execution summary."
           exit 1
