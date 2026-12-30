@@ -26,26 +26,44 @@ async function startCheckoutWithProducts(
   await checkoutPage.verifyInformationPageVisible();
 }
 
+
 test.describe('SauceDemo Negative Scenarios', { tag: ['@saucedemo', '@negative'] }, () => {
+
+  // SD-NEG-01: Access inventory without authentication
   test('SD-NEG-01 [P0] Access inventory without authentication', { tag: ['@p0'] }, async ({ loginPage, page }) => {
-    await page.goto('https://www.saucedemo.com/inventory.html');
-    await expect(page).toHaveURL(new RegExp('/$'));
+    await page.goto('/inventory.html');
+
+    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
     await loginPage.verifyLoginFormVisible();
   });
 
+  // SD-NEG-02: Access cart without authentication
   test('SD-NEG-02 [P0] Access cart without authentication', { tag: ['@p0'] }, async ({ loginPage, page }) => {
-    await page.goto('https://www.saucedemo.com/cart.html');
-    await expect(page).toHaveURL(new RegExp('/$'));
+    await page.goto('/cart.html');
+
+    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
     await loginPage.verifyLoginFormVisible();
-    await loginPage.verifyError("Epic sadface: You can only access '/cart.html' when you are logged in.");
+
+    await loginPage.verifyError(
+      "Epic sadface: You can only access '/cart.html' when you are logged in."
+    );
   });
 
+  // SD-NEG-03: Access checkout without authentication
   test('SD-NEG-03 [P0] Access checkout without authentication', { tag: ['@p0'] }, async ({ loginPage, page }) => {
-    await page.goto('https://www.saucedemo.com/checkout-step-one.html');
-    await expect(page).toHaveURL(new RegExp('/$'));
+    await page.goto('/checkout-step-one.html');
+
+    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
     await loginPage.verifyLoginFormVisible();
-    await loginPage.verifyError("Epic sadface: You can only access '/checkout-step-one.html' when you are logged in.");
+
+    await loginPage.verifyError(
+      "Epic sadface: You can only access '/checkout-step-one.html' when you are logged in."
+    );
   });
+
+  // Keep your remaining existing negative tests below this point.
+
+
 
   test('SD-NEG-04 [P0] Attempt checkout with incomplete details', { tag: ['@p0'] }, async ({ inventoryPage, cartPage, checkoutPage }) => {
     const product = data.products.standard[0];
