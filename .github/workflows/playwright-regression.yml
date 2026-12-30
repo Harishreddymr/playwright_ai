@@ -1,0 +1,120 @@
+
+name: Playwright AI Framework - Regression Tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-tests:
+    name: Execute Playwright Automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      CI: true
+      BASE_URL: https://www.saucedemo.com/
+      PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
+      PLAYWRIGHT_HTML_OPEN: never
+      PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+
+    steps:
+      # Step 1: Checkout repository
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      # Step 2: Setup Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+
+      # Step 3: Install project dependencies
+      - name: Install Dependencies
+        run: npm ci
+
+      # Step 4: Install Playwright browsers
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
+
+      # Step 5: Execute all Playwright tests
+      - name: Run Playwright Tests
+        id: playwright
+        continue-on-error: true
+        run: |
+          mkdir -p test-results
+          npx playwright test --reporter=list,html,json
+
+      # Step 6: Generate execution summary
+      - name: Generate Test Execution Summary
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          const reportPath = 'test-results/results.json';
+
+          if (!fs.existsSync(reportPath)) {
+            fs.appendFileSync(
+              process.env.GITHUB_STEP_SUMMARY,
+              '## Playwright Test Execution Summary\n\nTest result JSON was not generated. Check the execution logs.\n'
+            );
+            process.exit(0);
+          }
+
+          const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+          const stats = report.stats || {};
+
+          const passed = stats.expected || 0;
+          const failed = stats.unexpected || 0;
+          const skipped = stats.skipped || 0;
+          const flaky = stats.flaky || 0;
+          const total = passed + failed + skipped + flaky;
+
+          const summary = `
+          ## Playwright Test Execution Summary
+
+          | Result | Count |
+          |---|---:|
+          | Total tests | ${total} |
+          | Passed | ${passed} |
+          | Failed | ${failed} |
+          | Skipped | ${skipped} |
+          | Flaky | ${flaky} |
+
+          **Application:** SauceDemo
+
+          **Base URL:** ${process.env.BASE_URL}
+
+          **Execution:** GitHub Actions
+          `;
+
+          fs.appendFileSync(
+            process.env.GITHUB_STEP_SUMMARY,
+            summary
+          );
+
+          console.log(summary);
+          NODE
+
+      # Step 7: Upload HTML report and failure evidence
+      - name: Upload Playwright Reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-execution-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # Step 8: Mark workflow as failed if tests failed
+      - name: Check Test Execution Status
+        if: always() && steps.playwright.outcome == 'failure'
+        run: |
+          echo "Playwright tests failed. Download the report for details."
+          exit 1
