@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures/saucedemo';
 import data from '../test_data/saucedemo-data.json';
 
-test.describe('SauceDemo Product Functionality', { tag: ['@saucedemo', '@product'] }, () => 
+test.describe('SauceDemo Product Functionality', { tag: ['@saucedemo', '@product'] }, () => {
   test('SD-PROD-01 [P0] Verify all products are displayed after successful login', { tag: ['@p0'] }, async ({ inventoryPage }) => {
     await inventoryPage.verifyInventoryVisible();
     const names = await inventoryPage.getAllProductNames();
